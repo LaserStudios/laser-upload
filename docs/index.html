@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laser Upload</title>
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span> Laser Upload</div>
+  <nav id="nav" hidden>
+    <a href="#/" data-nav="home">Übersicht</a>
+    <a href="#/setup" data-nav="setup">Rechner hinzufügen</a>
+  </nav>
+  <div class="who"><span id="who"></span> <button id="signout" class="ghost" hidden>Abmelden</button></div>
+</header>
+<main id="app">
+  <section class="center" id="login">
+    <h1>Upload-Status</h1>
+    <p class="sub">Anmeldung nur mit einem Konto von laser-studios.de.</p>
+    <button id="signin" class="primary">Mit Google anmelden</button>
+    <p id="loginMsg" class="msg"></p>
+  </section>
+</main>
+<footer>Laser Studios · Daten liegen nur im eigenen Google Drive · <a href="https://github.com/LaserStudios/laser-upload">Quellcode</a></footer>
+<script src="app.js"></script>
+</body>
+</html>

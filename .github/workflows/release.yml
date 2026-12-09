@@ -1,0 +1,41 @@
+name: Release agent
+# Builds laser-upload.zip from agent/ and publishes a GitHub release when agent/VERSION changes.
+# The agents on each computer check the latest release once per hour and update themselves.
+on:
+  push:
+    branches: [main]
+    paths: ['agent/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PowerShell syntax check
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in @('agent/laser-upload.ps1', 'docs/install.ps1')) {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errs)
+            foreach ($e in $errs) { Write-Host "${f}:$($e.Extent.StartLineNumber): $($e.Message)"; $bad++ }
+          }
+          if ($bad) { exit 1 }
+          Write-Host 'Syntax OK'
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="v$(tr -d '[:space:]' < agent/VERSION)"
+          if gh release view "$v" >/dev/null 2>&1; then echo "Release $v exists, nothing to do"; exit 0; fi
+          # Windows PowerShell 5.1 needs a BOM to read the umlauts in the script as UTF-8
+          head -c3 agent/laser-upload.ps1 | od -An -tx1 | grep -q 'ef bb bf' || { printf '\xEF\xBB\xBF' | cat - agent/laser-upload.ps1 > t && mv t agent/laser-upload.ps1; }
+          (cd agent && zip -9 ../laser-upload.zip laser-upload.ps1 laser-upload.cmd VERSION)
+          gh release create "$v" laser-upload.zip --title "Laser Upload $v" --notes "Agent $v. Rechner aktualisieren sich innerhalb einer Stunde selbst."
