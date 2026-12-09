@@ -344,9 +344,36 @@ function Test-LocalCoverage($Man, [string]$LocalPath) {
   return [pscustomobject]@{ Have = $have; Total = $total }
 }
 
+# Windows folder picker (powershell.exe runs STA, so the dialog works). Returns $null if cancelled.
+function Select-Folder([string]$Title, [string]$Start = '') {
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = $Title
+    $dlg.ShowNewFolderButton = $false
+    if ($Start -and (Test-Path -LiteralPath $Start)) { $dlg.SelectedPath = $Start }
+    $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }
+    $res = $dlg.ShowDialog($owner)
+    $owner.Dispose()
+    if ($res -eq [System.Windows.Forms.DialogResult]::OK) { return $dlg.SelectedPath }
+  } catch {}
+  return $null
+}
+function Read-Folder([string]$Prompt, [string]$Default = '') {
+  $hint = $(if ($Default) { ' [Enter = ' + $Default + ', "?" = Ordner auswählen]' } else { ' [Enter = Ordner auswählen]' })
+  $ans = (Read-Host ($Prompt + $hint)).Trim().Trim('"')
+  if ($ans -eq '?' -or (-not $ans -and -not $Default)) {
+    Write-Host '  Ordner-Auswahl ist offen (eventuell hinter diesem Fenster) ...'
+    return (Select-Folder $Prompt $Default)
+  }
+  if (-not $ans) { return $Default }
+  return $ans
+}
+
 function Invoke-NewProject {
   $src = $Source; $fold = $Folder; $nm = $Name; $sub = $SubFolder
-  if (-not $src) { $src = Read-Host 'Quellordner (z. B. N:\2026\Kunde\Dreh)' }
+  if (-not $src) { $src = Read-Folder 'Quellordner mit den Dateien' }
+  if (-not $src) { Say 'Kein Ordner gewählt.' 'Yellow'; return }
   $src = $src.Trim().Trim('"')
   if (-not (Test-Path -LiteralPath $src)) { Say ('Ordner nicht gefunden: ' + $src) 'Red'; return }
   if (-not $fold) { $fold = Read-Host 'Drive-Link des Kundenordners' }
@@ -394,8 +421,7 @@ function Invoke-Join {
   $lp = $Path
   if (-not $lp) {
     $def = $(if ($sel.source -and (Test-Path -LiteralPath $sel.source)) { $sel.source } else { '' })
-    $ans = Read-Host ('Wo liegen die Dateien auf diesem Rechner?' + $(if ($def) { ' [' + $def + ']' } else { '' }))
-    $lp = $(if ($ans) { $ans.Trim().Trim('"') } else { $def })
+    $lp = Read-Folder 'Wo liegen die Dateien auf diesem Rechner?' $def
   }
   if (-not $lp -or -not (Test-Path -LiteralPath $lp)) { Say 'Ordner nicht gefunden.' 'Red'; return }
   $lp = (Resolve-Path -LiteralPath $lp).ProviderPath.TrimEnd('\')
