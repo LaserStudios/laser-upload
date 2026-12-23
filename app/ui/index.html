@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laser Upload</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><i></i> Laser Upload</div>
+  <button id="gear" class="plain" hidden>Einstellungen</button>
+</header>
+<p id="offline" class="banner" role="status" hidden></p>
+<p id="error" class="banner bad" role="alert" hidden></p>
+
+<main>
+  <section id="login" class="narrow" hidden>
+    <h1>Passwort eingeben</h1>
+    <p>Nur einmal auf diesem Rechner. Danach bleibst du angemeldet.</p>
+    <form id="loginForm">
+      <input id="password" type="password" aria-label="Passwort" autocomplete="current-password" required>
+      <button class="primary">Anmelden</button>
+    </form>
+  </section>
+
+  <section id="home" hidden>
+    <div id="drop">
+      <strong>Ordner oder Dateien hierher ziehen</strong>
+      <span><button id="pickFolder" class="primary">Ordner auswählen</button> <button id="pickFiles">Dateien auswählen</button></span>
+    </div>
+
+    <div id="choose" hidden>
+      <div class="line"><div><h1 id="chosenName"></h1><p id="chosenInfo"></p></div><button id="cancel" class="plain">Abbrechen</button></div>
+      <div class="targets">
+        <div class="target">
+          <button id="toCloudflare" class="primary big">Cloudflare</button>
+          <p>Der Kunde bekommt einen Downloadlink.</p>
+          <label>Automatisch löschen
+            <select id="days"><option value="0">Nie</option><option value="7">7 Tage nach dem Upload</option><option value="14">14 Tage nach dem Upload</option><option value="30">30 Tage nach dem Upload</option><option value="90">90 Tage nach dem Upload</option></select>
+          </label>
+        </div>
+        <div class="target">
+          <button id="toDrive" class="primary big">Google Drive</button>
+          <p id="driveInfo">Die Dateien landen im Ordner des Kunden.</p>
+          <label>Drive-Link des Kunden
+            <input id="link" list="links" placeholder="Leer = eigenes Drive" autocomplete="off" spellcheck="false">
+          </label>
+          <datalist id="links"></datalist>
+        </div>
+      </div>
+    </div>
+
+    <div id="jobs"></div>
+  </section>
+
+  <section id="settings" hidden>
+    <div class="line"><h1>Einstellungen</h1><button id="back" class="plain">Zurück</button></div>
+    <h2>Google Drive</h2>
+    <p id="googleState"></p>
+    <div id="googleButtons" class="buttons"></div>
+    <h2>Angemeldete Rechner</h2>
+    <p>Rechner verloren oder verkauft? Hier entfernen, dann kommt er nicht mehr rein.</p>
+    <ul id="devices"></ul>
+    <p class="small" id="version"></p>
+  </section>
+</main>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2 id="askTitle"></h2><p id="askText"></p>
+    <input id="askInput" type="text" autocomplete="off" hidden>
+    <div class="buttons"><button value="yes" id="askYes" class="primary"></button><button value="no" formnovalidate>Abbrechen</button></div>
+  </form>
+</dialog>
+<script src="ui.js"></script>
+</body>
+</html>
