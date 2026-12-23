@@ -9,7 +9,12 @@ const [folder, out] = process.argv.slice(2);
     try { browser = await chromium.connectOverCDP('http://127.0.0.1:9222'); }
     catch (e) { if (i > 40) throw e; await new Promise(r => setTimeout(r, 1000)); }
   }
-  const page = browser.contexts()[0].pages()[0];
+  let page;
+  for (let i = 0; !page; i++) {
+    page = browser.contexts()[0].pages()[0];
+    if (i > 30) throw new Error('Die App hat keine Seite geöffnet');
+    await new Promise(r => setTimeout(r, 1000));
+  }
   const shot = n => page.screenshot({ path: `${out}/${n}.png` });
   try {
     await page.waitForSelector('#password:visible');
@@ -31,6 +36,8 @@ const [folder, out] = process.argv.slice(2);
     await page.click('#askYes');
     await page.waitForFunction(() => !document.querySelector('.job'), null, { timeout: 30000 });
     console.log('Fenster-Test bestanden');
+    // Auch im Protokoll, damit das Bild ohne Anmeldung bei GitHub lesbar ist.
+    console.log('BILD ' + (await page.screenshot({ type: 'jpeg', quality: 40 })).toString('base64'));
   } catch (e) { await shot('fehler').catch(() => {}); throw e; }
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
