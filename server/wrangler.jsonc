@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "laser-upload",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "keep_names": false, // die Kundenseite wird aus einer Funktion erzeugt, esbuild darf dort nichts einfügen
+  "routes": [{ "pattern": "download.laser-studios.de", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "laser-upload", "jurisdiction": "eu" }],
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+  "observability": { "enabled": true }
+  // Geheimnis: APP_PASSWORD (setzt der Workflow "Deploy server" aus den GitHub-Secrets)
+}

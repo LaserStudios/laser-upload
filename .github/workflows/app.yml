@@ -1,0 +1,88 @@
+name: App
+# Testet Server und App. Auf main wird eine neue Version veröffentlicht, sobald app/VERSION steigt.
+on:
+  pull_request:
+    paths: ['app/**', 'server/**', '.github/workflows/app.yml']
+  push:
+    branches: [main]
+    paths: ['app/**', 'server/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: npm ci
+        working-directory: server
+      - name: Uploads gegen den echten Servercode testen
+        run: |
+          (cd server && npm run test:server > /tmp/server.log 2>&1 &)
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8787/ > /dev/null && break; sleep 1; done
+          cd app && go vet ./... && TEST_SERVER=http://127.0.0.1:8787 go test -race -v ./...
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: app/go.mod, cache-dependency-path: app/go.sum }
+      - run: ./app/build.sh
+        shell: bash
+      - run: npm ci
+        working-directory: server
+      - run: npm install --no-save --prefix app/test playwright-core@1.56.0
+      - name: App installieren und bedienen
+        shell: pwsh
+        env:
+          LASER_UPLOAD_SERVER: http://127.0.0.1:8787
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+        run: |
+          New-Item -ItemType Directory bilder, "$env:RUNNER_TEMP/Dreh Test/Ton" | Out-Null
+          $big = New-Object byte[] 80MB; (New-Object Random 1).NextBytes($big)
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP/Dreh Test/A001.mov", $big)
+          Set-Content "$env:RUNNER_TEMP/Dreh Test/Ton/ä.txt" 'hallo'
+          Start-Process cmd -ArgumentList '/c', 'npm run test:server > server.log 2>&1' -WorkingDirectory server -WindowStyle Hidden
+          foreach ($i in 1..90) { try { Invoke-WebRequest http://127.0.0.1:8787/ | Out-Null; break } catch { Start-Sleep 1 } }
+          Start-Process ./app/LaserUpload.exe
+          node app/test/window.cjs "$env:RUNNER_TEMP/Dreh Test" bilder
+          $failed = $LASTEXITCODE
+          if ($failed) { Get-Content server/server.log -Tail 40; Get-Process LaserUpload* | Format-Table; exit 1 }
+          $exe = (Get-Process LaserUpload).Path
+          if ($exe -ne "$env:LOCALAPPDATA\Programs\LaserUpload\LaserUpload.exe") { throw "läuft aus $exe" }
+          foreach ($d in 'Desktop', 'Programs') { if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath($d)) 'Laser Upload.lnk'))) { throw "Verknüpfung fehlt: $d" } }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bilder, path: bilder, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: LaserUpload, path: app/LaserUpload.exe }
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: LaserUpload }
+      - name: Veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Fester Name "app": Der Download-Link bleibt gleich, und die Releases des alten Agents bleiben "latest".
+          v="$(tr -d '[:space:]' < app/VERSION)"
+          gh release view app > /dev/null 2>&1 || gh release create app --latest=false --title "Laser Upload App" --notes "Immer die aktuelle Version. Installierte Apps aktualisieren sich selbst."
+          old="$(gh release download app -p version.json -O - 2>/dev/null | jq -r .version || true)"
+          if [ "$old" = "$v" ]; then echo "Version $v ist schon veröffentlicht"; exit 0; fi
+          jq -n --arg v "$v" --arg s "$(sha256sum LaserUpload.exe | cut -d' ' -f1)" '{version: $v, sha256: $s}' > version.json
+          gh release upload app LaserUpload.exe --clobber
+          gh release upload app version.json --clobber

@@ -1,0 +1,12 @@
+{
+  "name": "laser-upload-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "test:server": "wrangler dev --local --port 8787 --var LOCAL_DEV:1 --var APP_PASSWORD:test-passwort-123 --var GOOGLE_TOKEN_URL:http://127.0.0.1:8799/token"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

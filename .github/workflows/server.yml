@@ -1,0 +1,39 @@
+name: Deploy server
+# Bringt server/ zu Cloudflare. Braucht die Secrets CLOUDFLARE_API_TOKEN und APP_PASSWORD.
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: deploy-server
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+    defaults:
+      run: { working-directory: server }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets prüfen
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Das Secret CLOUDFLARE_API_TOKEN fehlt."; exit 1; }
+          [ "${#APP_PASSWORD}" -ge 12 ] || { echo "::error::Das Secret APP_PASSWORD fehlt oder hat weniger als 12 Zeichen."; exit 1; }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Speicher in der EU anlegen
+        run: |
+          npx wrangler r2 bucket info laser-upload --jurisdiction eu > /dev/null 2>&1 \
+            || npx wrangler r2 bucket create laser-upload --jurisdiction eu
+      - run: npx wrangler deploy
+      - name: Passwort setzen
+        run: printf '%s' "$APP_PASSWORD" | npx wrangler secret put APP_PASSWORD
+      - name: Erreichbarkeit prüfen
+        run: |
+          for i in $(seq 30); do curl -sf https://download.laser-studios.de/ > /dev/null && exit 0; sleep 10; done
+          echo "::warning::download.laser-studios.de antwortet noch nicht. Das Zertifikat kann beim ersten Mal einige Minuten dauern."
